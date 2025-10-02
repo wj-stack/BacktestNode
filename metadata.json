@@ -1,0 +1,5 @@
+{
+  "name": "Binance Quant Backtester",
+  "description": "A sophisticated quantitative backtesting system for cryptocurrency trading strategies using historical data from the Binance API. Users can configure strategy parameters, run simulations, and visualize results with detailed charts and performance metrics.",
+  "requestFramePermissions": []
+}
