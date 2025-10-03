@@ -10,7 +10,6 @@ import {
   WhitespaceData,
   HistogramData,
   SeriesMarker,
-  // FIX: Replaced v4 series types with the v3 generic ISeriesApi to match environment.
   ISeriesApi,
 } from 'lightweight-charts';
 import { ChartDataPoint } from '../types';
@@ -35,7 +34,6 @@ interface TooltipData {
   ema52: string;
 }
 
-// FIX: Updated ChartSeries interface to use v3-style generic types.
 interface ChartSeries {
     candlestick: ISeriesApi<'Candlestick'>;
     volume: ISeriesApi<'Histogram'>;
@@ -57,11 +55,11 @@ const TradeChart: React.FC<TradeChartProps> = ({ data, visibility }) => {
   } | null>(null);
 
   useEffect(() => {
-    if (!chartContainerRef.current || data.length === 0) return;
+    const container = chartContainerRef.current;
+    if (!container || data.length === 0) return;
 
-    chartRef.current = createChart(chartContainerRef.current, {
-        height: chartContainerRef.current.clientHeight,
-        width: chartContainerRef.current.clientWidth,
+    const chart = createChart(container, {
+        autoSize: true,
         layout: {
             background: { type: ColorType.Solid, color: 'transparent' },
             textColor: '#A0AEC0',
@@ -88,14 +86,13 @@ const TradeChart: React.FC<TradeChartProps> = ({ data, visibility }) => {
             secondsVisible: false,
         },
     });
-
-    const chart = chartRef.current;
+    chartRef.current = chart;
 
     chart.subscribeCrosshairMove(param => {
         if (
             !param.time ||
             param.point === undefined ||
-            !chartContainerRef.current
+            !container
         ) {
             setTooltip(prev => (prev?.visible ? { ...prev, visible: false } : prev));
             return;
@@ -129,21 +126,19 @@ const TradeChart: React.FC<TradeChartProps> = ({ data, visibility }) => {
         });
     });
     
-    // Series Creation
-    seriesRef.current.candlestick = chart.addCandlestickSeries({
+    seriesRef.current.candlestick = (chart as any).addCandlestickSeries({
         upColor: '#48BB78', downColor: '#F56565', borderDownColor: '#F56565',
         borderUpColor: '#48BB78', wickDownColor: '#F56565', wickUpColor: '#48BB78',
     });
 
-    seriesRef.current.volume = chart.addHistogramSeries({
+    seriesRef.current.volume = (chart as any).addHistogramSeries({
         color: '#4A5568', priceFormat: { type: 'volume' }, priceScaleId: 'volume_scale',
     });
     chart.priceScale('volume_scale').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
     
-    seriesRef.current.ema24 = chart.addLineSeries({ color: 'rgba(255, 193, 7, 0.9)', lineWidth: 2, title: 'EMA 24' });
-    seriesRef.current.ema52 = chart.addLineSeries({ color: 'rgba(3, 169, 244, 0.9)', lineWidth: 2, title: 'EMA 52' });
+    seriesRef.current.ema24 = (chart as any).addLineSeries({ color: 'rgba(255, 193, 7, 0.9)', lineWidth: 2, title: 'EMA 24' });
+    seriesRef.current.ema52 = (chart as any).addLineSeries({ color: 'rgba(3, 169, 244, 0.9)', lineWidth: 2, title: 'EMA 52' });
     
-    // Data setting
     const candlestickData: (CandlestickData<Time> | WhitespaceData<Time>)[] = data.map(d => ({
         time: (d.openTime / 1000) as Time, open: d.open, high: d.high, low: d.low, close: d.close,
     }));
@@ -166,14 +161,7 @@ const TradeChart: React.FC<TradeChartProps> = ({ data, visibility }) => {
     
     chart.timeScale().fitContent();
 
-    const resizeObserver = new ResizeObserver(entries => {
-        const { width, height } = entries[0].contentRect;
-        chart.applyOptions({ width, height });
-    });
-    resizeObserver.observe(chartContainerRef.current);
-
     return () => {
-        resizeObserver.disconnect();
         chart.remove();
         chartRef.current = null;
     };
@@ -182,7 +170,7 @@ const TradeChart: React.FC<TradeChartProps> = ({ data, visibility }) => {
   useEffect(() => {
     seriesRef.current.ema24?.applyOptions({ visible: visibility.ema24 });
     seriesRef.current.ema52?.applyOptions({ visible: visibility.ema52 });
-    seriesRef.current.candlestick?.setMarkers(visibility.markers ? markersRef.current : []);
+    (seriesRef.current.candlestick as any)?.setMarkers(visibility.markers ? markersRef.current : []);
   }, [visibility]);
 
   const tooltipWidth = 180;

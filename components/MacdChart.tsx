@@ -30,9 +30,11 @@ const MacdChart: React.FC<MacdChartProps> = ({ data }) => {
   } | null>(null);
 
   useEffect(() => {
-    if (!chartContainerRef.current || data.length === 0) return;
+    const container = chartContainerRef.current;
+    if (!container || data.length === 0) return;
 
-    const chart = createChart(chartContainerRef.current, {
+    const chart = createChart(container, {
+      autoSize: true,
       layout: {
         background: { type: ColorType.Solid, color: 'transparent' },
         textColor: '#A0AEC0',
@@ -60,15 +62,15 @@ const MacdChart: React.FC<MacdChartProps> = ({ data }) => {
       },
     });
 
-    const macdSeries = chart.addLineSeries({ color: '#2962FF', lineWidth: 2, title: 'MACD' });
-    const signalSeries = chart.addLineSeries({ color: '#FF6D00', lineWidth: 2, title: 'Signal' });
-    const histogramSeries = chart.addHistogramSeries({ title: 'Histogram' });
+    const macdSeries = (chart as any).addLineSeries({ color: '#2962FF', lineWidth: 2, title: 'MACD' });
+    const signalSeries = (chart as any).addLineSeries({ color: '#FF6D00', lineWidth: 2, title: 'Signal' });
+    const histogramSeries = (chart as any).addHistogramSeries({ title: 'Histogram' });
 
     chart.subscribeCrosshairMove(param => {
         if (
             !param.time ||
             param.point === undefined ||
-            !chartContainerRef.current
+            !container
         ) {
             setTooltip(prev => (prev?.visible ? { ...prev, visible: false } : prev));
             return;
@@ -111,14 +113,7 @@ const MacdChart: React.FC<MacdChartProps> = ({ data }) => {
 
     chart.timeScale().fitContent();
 
-    const resizeObserver = new ResizeObserver(entries => {
-      const { width, height } = entries[0].contentRect;
-      chart.applyOptions({ width, height });
-    });
-    resizeObserver.observe(chartContainerRef.current);
-
     return () => {
-      resizeObserver.disconnect();
       chart.remove();
     };
   }, [data]);
