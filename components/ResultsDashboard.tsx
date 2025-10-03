@@ -1,10 +1,11 @@
 
-import React from 'react';
+import React, { useState } from 'react';
 import { BacktestResult } from '../types';
 import Spinner from './Spinner';
 import TradeChart from './TradeChart';
-// FIX: Import the TradeLog component to resolve the 'Cannot find name' error.
 import TradeLog from './TradeLog';
+import EquityCurveChart from './EquityCurveChart';
+import MacdChart from './MacdChart';
 import InfoIcon from './icons/InfoIcon';
 import { TranslationKey } from '../i18n';
 
@@ -16,6 +17,15 @@ interface ResultsDashboardProps {
 }
 
 const ResultsDashboard: React.FC<ResultsDashboardProps> = ({ result, isLoading, error, t }) => {
+  const [indicatorVisibility, setIndicatorVisibility] = useState({
+    ema24: true,
+    ema52: true,
+    markers: true,
+  });
+
+  const handleVisibilityChange = (indicator: keyof typeof indicatorVisibility) => {
+    setIndicatorVisibility(prev => ({ ...prev, [indicator]: !prev[indicator] }));
+  };
 
   const renderContent = () => {
     if (isLoading) {
@@ -41,18 +51,60 @@ const ResultsDashboard: React.FC<ResultsDashboardProps> = ({ result, isLoading, 
     return (
       <div className="space-y-8">
         {/* KPIs */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
           <KpiCard title={t('finalValueTitle')} value={`$${result.finalValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} />
           <KpiCard title={t('totalReturnTitle')} value={`${result.totalReturn.toFixed(2)}%`} valueClassName={returnColor} />
           <KpiCard title={t('totalTradesTitle')} value={result.tradeCount.toString()} />
           <KpiCard title={t('winRateTitle')} value={`${result.winRate.toFixed(2)}%`} tooltip={t('winRateTooltip')}/>
+          <KpiCard title={t('maxDrawdownTitle')} value={`${Math.abs(result.maxDrawdown).toFixed(2)}%`} tooltip={t('maxDrawdownTooltip')} valueClassName="text-red-400" />
         </div>
 
-        {/* Chart */}
+        {/* Indicator Controls */}
+        <div className="bg-gray-800/60 p-3 rounded-lg shadow-inner border border-gray-700">
+            <div className="flex items-center justify-center flex-wrap gap-4 sm:gap-6">
+                <h4 className="text-sm font-semibold text-gray-300 hidden sm:block">{t('indicatorSettingsTitle')}:</h4>
+                <IndicatorToggle
+                    label="EMA 24"
+                    color="rgba(255, 193, 7, 0.9)"
+                    checked={indicatorVisibility.ema24}
+                    onChange={() => handleVisibilityChange('ema24')}
+                />
+                <IndicatorToggle
+                    label="EMA 52"
+                    color="rgba(3, 169, 244, 0.9)"
+                    checked={indicatorVisibility.ema52}
+                    onChange={() => handleVisibilityChange('ema52')}
+                />
+                <IndicatorToggle
+                    label={t('tradeMarkersLabel')}
+                    color="#A0AEC0"
+                    checked={indicatorVisibility.markers}
+                    onChange={() => handleVisibilityChange('markers')}
+                />
+            </div>
+        </div>
+
+        {/* Price Chart */}
         <div className="bg-gray-800/60 p-4 rounded-lg shadow-2xl border border-gray-700">
             <h3 className="text-lg font-semibold text-cyan-300 mb-4">{t('chartTitle')}</h3>
             <div className="h-96 relative">
-                <TradeChart data={result.chartData} />
+                <TradeChart data={result.chartData} visibility={indicatorVisibility} />
+            </div>
+        </div>
+
+        {/* MACD Chart */}
+        <div className="bg-gray-800/60 p-4 rounded-lg shadow-2xl border border-gray-700">
+            <h3 className="text-lg font-semibold text-cyan-300 mb-4">{t('macdChartTitle')}</h3>
+            <div className="h-48 relative">
+                <MacdChart data={result.chartData} />
+            </div>
+        </div>
+        
+        {/* Equity Curve Chart */}
+        <div className="bg-gray-800/60 p-4 rounded-lg shadow-2xl border border-gray-700">
+            <h3 className="text-lg font-semibold text-cyan-300 mb-4">{t('equityCurveTitle')}</h3>
+            <div className="h-72 relative">
+                <EquityCurveChart data={result.equityCurve} />
             </div>
         </div>
 
@@ -96,5 +148,24 @@ const KpiCard: React.FC<KpiCardProps> = ({ title, value, valueClassName = 'text-
     </div>
 );
 
+// New sub-component for the toggles
+interface IndicatorToggleProps {
+    label: string;
+    color: string;
+    checked: boolean;
+    onChange: () => void;
+}
+
+const IndicatorToggle: React.FC<IndicatorToggleProps> = ({ label, color, checked, onChange }) => (
+    <label className="flex items-center space-x-2 text-sm text-gray-300 cursor-pointer">
+        <input 
+            type="checkbox" 
+            checked={checked} 
+            onChange={onChange} 
+            className="form-checkbox h-4 w-4 text-cyan-500 bg-gray-900 border-gray-600 rounded-sm focus:ring-cyan-500 focus:ring-offset-gray-800"
+        />
+        <span style={{ color }}>{label}</span>
+    </label>
+);
 
 export default ResultsDashboard;

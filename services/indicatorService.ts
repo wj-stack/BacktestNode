@@ -1,7 +1,7 @@
 
 import { MacdPoint } from '../types';
 
-const calculateEMA = (prices: number[], period: number): (number | null)[] => {
+export const calculateEMA = (prices: number[], period: number): (number | null)[] => {
     if (prices.length < period) return new Array(prices.length).fill(null);
     
     const k = 2 / (period + 1);
