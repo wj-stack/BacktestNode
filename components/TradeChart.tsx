@@ -1,6 +1,14 @@
-
-import React from 'react';
-import { ResponsiveContainer, ComposedChart, Line, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Scatter } from 'recharts';
+import React, { useEffect, useRef } from 'react';
+import { 
+    createChart, 
+    ColorType, 
+    IChartApi, 
+    ISeriesApi, 
+    SeriesMarker, 
+    Time,
+    CandlestickData,
+    HistogramData
+} from 'lightweight-charts';
 import { ChartDataPoint } from '../types';
 
 interface TradeChartProps {
@@ -8,82 +16,132 @@ interface TradeChartProps {
 }
 
 const TradeChart: React.FC<TradeChartProps> = ({ data }) => {
-  const formatXAxis = (tickItem: number) => {
-    // Format to 'Jan 01' style
-    return new Date(tickItem).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  };
-  
-  const formatYAxis = (tickItem: number) => {
-    // Format to compact currency, e.g., $45.5K
-    return tickItem.toLocaleString('en-US', { style: 'currency', currency: 'USD', notation: 'compact' });
-  }
+  const chartContainerRef = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<IChartApi | null>(null);
+  const candlestickSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
+  const volumeSeriesRef = useRef<ISeriesApi<'Histogram'> | null>(null);
+  const resizeObserver = useRef<ResizeObserver | null>(null);
 
-  const formatTooltipLabel = (label: number) => {
-    return new Date(label).toLocaleString('en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
+  // Chart initialization effect
+  useEffect(() => {
+    if (!chartContainerRef.current) return;
+
+    const chart = createChart(chartContainerRef.current, {
+        layout: {
+            background: { type: ColorType.Solid, color: 'transparent' },
+            textColor: '#A0AEC0',
+        },
+        grid: {
+            vertLines: { color: 'rgba(74, 85, 104, 0.5)' },
+            horzLines: { color: 'rgba(74, 85, 104, 0.5)' },
+        },
+        crosshair: {
+            mode: 1, // Magnet mode
+        },
+        rightPriceScale: {
+            borderColor: '#4A5568',
+        },
+        timeScale: {
+            borderColor: '#4A5568',
+            timeVisible: true,
+            secondsVisible: false,
+        },
     });
-  };
-  
-  const formatTooltipValue = (value: number | string, name: string) => {
-      if (typeof value !== 'number') return [value, name];
+    chartRef.current = chart;
 
-      if (name === 'Close Price') {
-        return [value.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }), 'Price'];
-      }
-      if (name === 'Volume') {
-        return [value.toLocaleString(), 'Volume'];
-      }
-      // For buy/sell signals, we don't want them in the tooltip body
-      if (name === 'Buy' || name === 'Sell') {
-        return null;
-      }
-      return [value, name];
-  }
+    candlestickSeriesRef.current = chart.addCandlestickSeries({
+        upColor: '#48BB78',
+        downColor: '#F56565',
+        borderDownColor: '#F56565',
+        borderUpColor: '#48BB78',
+        wickDownColor: '#F56565',
+        wickUpColor: '#48BB78',
+    });
 
+    volumeSeriesRef.current = chart.addHistogramSeries({
+        color: '#4A5568', // Base color, will be overridden by data points
+        priceFormat: {
+            type: 'volume',
+        },
+        priceScaleId: 'volume_scale', // Link to a separate price scale
+    });
+    // Configure the volume price scale to be displayed below the main chart
+    chart.priceScale('volume_scale').applyOptions({
+        scaleMargins: {
+            top: 0.75, // 75% for price, 25% for volume
+            bottom: 0,
+        },
+    });
 
-  return (
-    <ResponsiveContainer width="100%" height="100%">
-      <ComposedChart data={data} margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#4A5568" />
-        <XAxis 
-          dataKey="openTime" 
-          tickFormatter={formatXAxis} 
-          stroke="#A0AEC0"
-          tick={{ fontSize: 12 }}
-        />
-        <YAxis 
-          yAxisId="left" 
-          orientation="left" 
-          stroke="#A0AEC0"
-          tickFormatter={formatYAxis}
-          tick={{ fontSize: 12 }}
-          width={80} // Give space for labels like $60K
-        />
-        <YAxis 
-          yAxisId="right" 
-          orientation="right" 
-          stroke="#A0AEC0"
-          tick={{ fontSize: 12 }}
-          tickFormatter={(value) => `${(value / 1000).toFixed(0)}k`} // Format volume axis
-        />
-        <Tooltip 
-            contentStyle={{ backgroundColor: '#1A202C', border: '1px solid #4A5568', borderRadius: '0.5rem' }}
-            labelStyle={{ color: '#E2E8F0' }}
-            formatter={formatTooltipValue}
-            labelFormatter={formatTooltipLabel}
-        />
-        <Legend wrapperStyle={{fontSize: "14px", paddingTop: "20px"}} />
-        <Bar yAxisId="right" dataKey="volume" barSize={20} fill="#4A5568" name="Volume" />
-        <Line yAxisId="left" type="monotone" dataKey="close" stroke="#38B2AC" strokeWidth={2} dot={false} name="Close Price" />
-        <Scatter yAxisId="left" dataKey="buySignal" fill="#48BB78" shape="triangle" name="Buy" />
-        <Scatter yAxisId="left" dataKey="sellSignal" fill="#F56565" shape="triangle" name="Sell" />
-      </ComposedChart>
-    </ResponsiveContainer>
-  );
+    // Handle responsive resizing
+    resizeObserver.current = new ResizeObserver(entries => {
+        const { width, height } = entries[0].contentRect;
+        chart.applyOptions({ width, height });
+    });
+    resizeObserver.current.observe(chartContainerRef.current);
+
+    return () => {
+        resizeObserver.current?.disconnect();
+        chart.remove();
+        chartRef.current = null;
+        candlestickSeriesRef.current = null;
+        volumeSeriesRef.current = null;
+    };
+  }, []); // Empty dependency array means this runs once on mount
+
+  // Data update effect
+  useEffect(() => {
+    if (!candlestickSeriesRef.current || !volumeSeriesRef.current || !chartRef.current) {
+      return;
+    }
+
+    const candlestickData: CandlestickData<Time>[] = data.map(d => ({
+        time: (d.openTime / 1000) as Time,
+        open: d.open,
+        high: d.high,
+        low: d.low,
+        close: d.close,
+    }));
+    
+    const volumeData: HistogramData<Time>[] = data.map(d => ({
+        time: (d.openTime / 1000) as Time,
+        value: d.volume,
+        color: d.close >= d.open ? 'rgba(72, 187, 120, 0.5)' : 'rgba(245, 101, 101, 0.5)',
+    }));
+
+    const markers: SeriesMarker<Time>[] = [];
+    data.forEach(d => {
+        if (d.buySignal !== undefined) {
+            markers.push({
+                time: (d.openTime / 1000) as Time,
+                position: 'belowBar',
+                color: '#48BB78',
+                shape: 'arrowUp',
+                text: 'Buy',
+            });
+        }
+        if (d.sellSignal !== undefined) {
+            markers.push({
+                time: (d.openTime / 1000) as Time,
+                position: 'aboveBar',
+                color: '#F56565',
+                shape: 'arrowDown',
+                text: 'Sell',
+            });
+        }
+    });
+
+    candlestickSeriesRef.current.setData(candlestickData);
+    candlestickSeriesRef.current.setMarkers(markers);
+    volumeSeriesRef.current.setData(volumeData);
+    
+    if(data.length > 0) {
+      chartRef.current.timeScale().fitContent();
+    }
+
+  }, [data]); // Re-run this effect when data changes
+
+  return <div ref={chartContainerRef} className="w-full h-full" />;
 };
 
 export default TradeChart;

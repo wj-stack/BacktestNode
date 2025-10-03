@@ -3,6 +3,7 @@ import React from 'react';
 import { BacktestResult } from '../types';
 import Spinner from './Spinner';
 import TradeChart from './TradeChart';
+// FIX: Import the TradeLog component to resolve the 'Cannot find name' error.
 import TradeLog from './TradeLog';
 import InfoIcon from './icons/InfoIcon';
 import { TranslationKey } from '../i18n';
@@ -50,7 +51,7 @@ const ResultsDashboard: React.FC<ResultsDashboardProps> = ({ result, isLoading, 
         {/* Chart */}
         <div className="bg-gray-800/60 p-4 rounded-lg shadow-2xl border border-gray-700">
             <h3 className="text-lg font-semibold text-cyan-300 mb-4">{t('chartTitle')}</h3>
-            <div className="h-96">
+            <div className="h-96 relative">
                 <TradeChart data={result.chartData} />
             </div>
         </div>

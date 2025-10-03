@@ -1,7 +1,7 @@
 
 import { Kline } from '../types';
 
-const API_BASE_URL = 'https://api1.binance.com/api/v3/klines';
+const API_BASE_URL = 'https://api.binance.com/api/v3/klines';
 
 // Binance API returns data in a specific array format.
 // [ openTime, open, high, low, close, volume, closeTime, quoteAssetVolume, numberOfTrades, takerBuyBaseAssetVolume, takerBuyQuoteAssetVolume, ignore ]
